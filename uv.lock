@@ -2421,6 +2421,8 @@ dependencies = [
     { name = "pyyaml" },
     { name = "scikit-image" },
     { name = "scikit-learn" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "tqdm" },
 ]
 
@@ -2458,6 +2460,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "scikit-image", specifier = ">=0.26" },
     { name = "scikit-learn", specifier = ">=1.3" },
+    { name = "scipy", specifier = ">=1.11" },
     { name = "timm", marker = "extra == 'models'", specifier = ">=1.0" },
     { name = "torch", marker = "extra == 'models'", specifier = ">=2.2" },
     { name = "tqdm", specifier = ">=4.66" },
