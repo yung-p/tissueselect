@@ -1,0 +1,23 @@
+# Allowlist: ignore everything at the top level, then re-include what belongs in git.
+# data/, runs/, results/ and figures/ stay out by default.
+/*
+!/.gitignore
+!/.github/
+!/src/
+!/tests/
+!/configs/
+!/notebooks/
+!/scripts/
+!/models/
+!/space/
+!/site/
+!/pyproject.toml
+!/uv.lock
+!/README.md
+!/RESULTS.md
+!/LICENSE
+
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
