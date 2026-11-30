@@ -29,6 +29,9 @@ class SlidePaths:
 
     root: Path
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "root", Path(self.root))
+
     @property
     def slide_id(self) -> str:
         return self.root.name
@@ -60,9 +63,12 @@ class SlidePaths:
 
 @dataclass(frozen=True)
 class RunLayout:
-    """Paths inside one run folder."""
+    """Paths inside one run folder. `root` may be given as a string."""
 
     root: Path
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "root", Path(self.root))
 
     @classmethod
     def create(cls, root: str | Path) -> RunLayout:

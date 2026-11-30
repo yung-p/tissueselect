@@ -35,3 +35,9 @@ def test_annotations_path_per_task(tmp_path):
 )
 def test_slide_id_from_path(path, expected):
     assert slide_id_from_path(path) == expected
+
+
+def test_string_root_is_accepted(tmp_path):
+    layout = RunLayout(str(tmp_path))
+    assert layout.slide("s1").tiles_table == tmp_path / "slides/s1/tiles.parquet"
+    assert layout.slides() == []
