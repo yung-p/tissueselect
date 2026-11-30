@@ -1,13 +1,12 @@
-from pathlib import Path
-
 import pytest
 
 from tissueselect.data.manifest import load_manifest, manifest_from_folder, save_manifest
 
 
 def test_load_resolves_relative_paths_and_reads_columns(tmp_path):
+    elsewhere = tmp_path.parent / "scans" / "case 2.svs"
     (tmp_path / "manifest.csv").write_text(
-        "path,slide_id,mpp,group\nimages/a.png,,0.25,p1\n/abs/case 2.svs,case2,,p2\n"
+        f"path,slide_id,mpp,group\nimages/a.png,,0.25,p1\n{elsewhere.as_posix()},case2,,p2\n"
     )
     a, b = load_manifest(tmp_path / "manifest.csv")
 
@@ -17,7 +16,7 @@ def test_load_resolves_relative_paths_and_reads_columns(tmp_path):
     assert a.meta == {"group": "p1"}
 
     assert b.slide_id == "case2"
-    assert b.path == Path("/abs/case 2.svs")
+    assert b.path == elsewhere
     assert b.mpp is None
 
 
