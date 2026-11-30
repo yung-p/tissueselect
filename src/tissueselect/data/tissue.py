@@ -29,6 +29,10 @@ class TissueMaskSettings:
     """Resolution of the mask in µm per pixel."""
     threshold: str = "triangle"
     """How to pick the OD cut-off: triangle (default, good when glass dominates), otsu or yen."""
+    max_od_threshold: float | None = 0.10
+    """Upper limit on that cut-off. The automatic methods assume there is glass in the image;
+    on a crop that is all tissue they land inside the tissue and drop most of it. Glass has an
+    OD near 0 and fat about 0.05; stained tissue, even on faded scans, is mostly above 0.10."""
     min_object_um2: float = 10_000.0
     """Tissue pieces smaller than this (0.01 mm²) are dropped as dust or debris."""
     smooth_radius_um: float = 20.0
@@ -71,7 +75,11 @@ def rgb_to_od(rgb: np.ndarray, i0: np.ndarray | None = None) -> np.ndarray:
 
 
 def tissue_mask_from_rgb(
-    rgb: np.ndarray, threshold: str = "triangle", min_object_px: int = 500, radius_px: int = 5
+    rgb: np.ndarray,
+    threshold: str = "triangle",
+    min_object_px: int = 500,
+    radius_px: int = 5,
+    max_od_threshold: float | None = 0.10,
 ) -> np.ndarray:
     """Boolean tissue mask for an RGB uint8 array."""
     if threshold not in THRESHOLDS:
@@ -79,7 +87,10 @@ def tissue_mask_from_rgb(
     od = rgb_to_od(rgb).mean(axis=2)
     if np.ptp(od) < 1e-6:
         return np.zeros(od.shape, dtype=bool)
-    mask = od > THRESHOLDS[threshold](od)
+    cutoff = THRESHOLDS[threshold](od)
+    if max_od_threshold is not None:
+        cutoff = min(cutoff, max_od_threshold)
+    mask = od > cutoff
     mask = remove_small_objects(mask, max_size=min_object_px)
     if radius_px > 0:
         mask = opening(closing(mask, disk(radius_px)), disk(radius_px))
@@ -102,6 +113,7 @@ def compute_tissue_mask(slide: Slide, settings: TissueMaskSettings | None = None
         settings.threshold,
         min_object_px=round(settings.min_object_um2 / mask_mpp**2),
         radius_px=round(settings.smooth_radius_um / mask_mpp),
+        max_od_threshold=settings.max_od_threshold,
     )
     scale = (width / thumbnail.width, height / thumbnail.height)
     return TissueMask(mask, thumbnail, scale)

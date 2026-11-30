@@ -69,3 +69,17 @@ def test_mpp_is_required(tmp_path):
     Image.fromarray(section(GLASS)).save(path)
     with pytest.raises(ValueError, match="mpp"):
         compute_tissue_mask(open_slide(path))
+
+
+def test_crop_without_glass_is_all_tissue():
+    """BCSS-style ROI cut from inside the tissue: no glass, pale stroma next to dense tumour.
+
+    The automatic threshold would land inside the tissue; the OD cap keeps the stroma.
+    """
+    rng = np.random.default_rng(0)
+    rgb = np.empty((200, 200, 3), dtype=np.uint8)
+    # Stroma at OD ~0.2 (like faded BCSS scans) on the left, tumour at OD ~0.6 on the right.
+    rgb[:, :120] = np.clip(np.array([195, 160, 190]) + rng.integers(-15, 15, (200, 120, 1)), 0, 255)
+    rgb[:, 120:] = np.clip(np.array([120, 60, 130]) + rng.integers(-40, 40, (200, 80, 1)), 0, 255)
+    assert tissue_mask_from_rgb(rgb, min_object_px=20, radius_px=2).mean() > 0.95
+    assert tissue_mask_from_rgb(rgb, min_object_px=20, radius_px=2, max_od_threshold=None).mean() < 0.6
