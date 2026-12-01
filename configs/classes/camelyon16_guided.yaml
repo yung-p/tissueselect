@@ -1,0 +1,25 @@
+# Guided review of CAMELYON16 sentinel lymph nodes: the three classes of the dataset's masks.
+#
+# Run tissueselect.data.datasets.camelyon16.suggest_from_mask first; the review page then shows
+# each cluster's share of background / normal / tumour and pre-fills the majority class.
+# Check each suggestion against the sample tiles and the reference images, then save.
+
+task: lymph_node_tumour
+classes:
+  tumour:
+    name: Tumour (metastasis)
+    colour: "#E15759"
+    hint: >-
+      Breast cancer cells in the node: cohesive nests of large cells with big, pale nuclei and pink
+      cytoplasm, clearly bigger than the small dark lymphocytes around them.
+  normal:
+    name: Normal tissue
+    colour: "#4E79A7"
+    hint: >-
+      Everything else that is tissue: lymphoid tissue (packed small dark nuclei), sinuses, capsule,
+      vessels and fat.
+  background:
+    name: Background
+    colour: "#BAB0AC"
+    hint: >-
+      Not tissue: glass, water, bubbles, pen marks, coverslip edges, and tissue the mask leaves out.

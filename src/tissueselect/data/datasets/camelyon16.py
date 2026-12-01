@@ -4,29 +4,37 @@
 with 0 = background, 1 = normal tissue, 2 = tumour (metastasis); tumour areas are exhaustively
 annotated except on the slides listed in the dataset README.
 
-This module draws reference images of the annotated tumour, used next to the clusters during
-review: one picture of the whole slide with tumour outlined, and zoomed crops of the largest
-tumour regions, saved in the slide's QC folder:
+This module helps review in two ways:
 
-    qc/reference.png
-    qc/reference_regions/region_01.png, ...
+- Reference images of the annotated tumour: the whole slide with tumour outlined, and zoomed
+  crops of the largest tumour regions, in the slide's QC folder (`qc/reference.png`,
+  `qc/reference_regions/region_01.png`, ...).
+- Guided suggestions: for every cluster, the share of its tiles on background, normal tissue and
+  tumour according to the mask, and the majority class as a suggested label
+  (`clusters/<encoder>/<tile_set>/suggestions.json`, shown by the review page). Per-tile shares
+  go to `camelyon16_labels.parquet` in the slide folder, for scoring predictions later.
 """
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from PIL import Image
 from skimage.measure import label, regionprops
 from skimage.morphology import closing, dilation, disk, erosion
 
 from ...viz import add_legend, hex_to_rgb
+from ..io import read_json, read_table, write_json, write_table
 from ..layout import SlidePaths
 from ..slide import open_slide
 
 TUMOUR = 2
 TUMOUR_COLOUR = hex_to_rgb("#E15759")
+CLASSES = ("background", "normal", "tumour")  # mask values 0, 1, 2
+UNSURE = "unsure"  # same value the review page uses for "Mixed / unsure"
 
 
 def read_mask(path: str | Path, x: int, y: int, width: int, height: int, size: tuple[int, int]) -> np.ndarray:
@@ -116,3 +124,54 @@ def render_reference(
             ).save(path)
             written.append(path)
     return written
+
+
+def tile_composition(
+    tiles: pd.DataFrame, mask_path: str | Path, dimensions: tuple[int, int], px_per_tile: int = 8
+) -> pd.DataFrame:
+    """Share of each tile on background, normal tissue and tumour, plus its majority class.
+
+    The mask is read once at a resolution where a tile spans about `px_per_tile` pixels.
+    """
+    width, height = dimensions
+    if tiles.empty:
+        return pd.DataFrame(columns=["tile_id", *CLASSES, "majority"])
+    downsample = float(tiles["size_level0"].iloc[0]) / px_per_tile
+    size = (max(1, round(width / downsample)), max(1, round(height / downsample)))
+    mask = read_mask(mask_path, 0, 0, width, height, size)
+    sx, sy = width / size[0], height / size[1]
+
+    rows = []
+    for tile_id, x, y, side in tiles[["tile_id", "x", "y", "size_level0"]].itertuples(index=False):
+        x0, y0 = int(x / sx), int(y / sy)
+        x1, y1 = max(x0 + 1, math.ceil((x + side) / sx)), max(y0 + 1, math.ceil((y + side) / sy))
+        counts = np.bincount(mask[y0:y1, x0:x1].ravel(), minlength=3)[:3]
+        shares = counts / max(counts.sum(), 1)
+        rows.append([tile_id, *shares.round(4), CLASSES[int(shares.argmax())]])
+    return pd.DataFrame(rows, columns=["tile_id", *CLASSES, "majority"])
+
+
+def suggest_from_mask(
+    paths: SlidePaths, mask_path: str | Path, encoder: str, tile_set: str = "raw", min_share: float = 0.6
+) -> dict:
+    """Suggest a label per cluster from the mask and save it for the review page.
+
+    A cluster gets the class covering most of its tiles on average, or "unsure" when no class
+    reaches `min_share`. Returns what was written to suggestions.json.
+    """
+    tiles = read_table(paths.clustered_tiles(encoder, tile_set))
+    dimensions = tuple(read_json(paths.source)["dimensions"])
+    shares = tile_composition(tiles, mask_path, dimensions)
+    write_table(shares, paths.root / "camelyon16_labels.parquet")
+
+    per_cluster = tiles[["tile_id", "cluster"]].merge(shares, on="tile_id").groupby("cluster")[list(CLASSES)]
+    clusters = {}
+    for cluster, mean in per_cluster.mean().iterrows():
+        best = mean.idxmax()
+        clusters[str(int(cluster))] = {
+            "composition": {name: round(float(mean[name]), 3) for name in CLASSES},
+            "suggested": best if mean[best] >= min_share else UNSURE,
+        }
+    suggestions = {"source": "CAMELYON16 mask", "classes": list(CLASSES), "clusters": clusters}
+    write_json(suggestions, paths.clusters_dir(encoder, tile_set) / "suggestions.json")
+    return suggestions

@@ -1,7 +1,15 @@
 import numpy as np
+import pandas as pd
 from PIL import Image
 
-from tissueselect.data.datasets.camelyon16 import outline, read_mask, render_reference
+from tissueselect.data.datasets.camelyon16 import (
+    outline,
+    read_mask,
+    render_reference,
+    suggest_from_mask,
+    tile_composition,
+)
+from tissueselect.data.io import write_json, write_table
 from tissueselect.data.layout import RunLayout
 
 
@@ -45,3 +53,47 @@ def test_render_reference_writes_overview_and_regions(tmp_path):
         assert overview.width > 500  # thumbnail plus legend panel
     with Image.open(written[1]) as big:
         assert big.height >= 300
+
+
+def test_tile_composition_shares_and_majority(tmp_path):
+    _, mask_path = make_slide_and_mask(tmp_path)
+    tiles = pd.DataFrame({"tile_id": [0, 1, 2], "x": [200, 0, 630], "y": [100, 600, 100], "size_level0": 100})
+    shares = tile_composition(tiles, mask_path, (2000, 1000))
+    assert shares["majority"].tolist() == ["tumour", "normal", "tumour"]
+    assert shares.loc[0, "tumour"] == 1.0
+    assert 0.6 < shares.loc[2, "tumour"] < 0.8  # straddles the tumour edge at x=700, 70% inside
+
+
+def test_suggestions_for_clusters(tmp_path):
+    _, mask_path = make_slide_and_mask(tmp_path)
+    paths = RunLayout.create(tmp_path / "run").slide("tumor_x")
+    write_json({"dimensions": [2000, 1000]}, paths.source)
+    tiles = pd.DataFrame(
+        {
+            "tile_id": [0, 1, 2, 3],
+            "x": [200, 300, 1000, 1100],
+            "y": [100, 100, 100, 100],
+            "size_level0": 100,
+            "cluster": [1, 1, 2, 2],
+        }
+    )
+    write_table(tiles, paths.clustered_tiles("fake"))
+
+    result = suggest_from_mask(paths, mask_path, "fake")
+
+    assert result["clusters"]["1"]["suggested"] == "tumour"
+    assert result["clusters"]["2"]["suggested"] == "normal"
+    assert result["clusters"]["1"]["composition"]["tumour"] == 1.0
+    assert (paths.clusters_dir("fake") / "suggestions.json").exists()
+    assert len(pd.read_parquet(paths.root / "camelyon16_labels.parquet")) == 4
+
+
+def test_mixed_cluster_is_unsure(tmp_path):
+    _, mask_path = make_slide_and_mask(tmp_path)
+    paths = RunLayout.create(tmp_path / "run").slide("tumor_x")
+    write_json({"dimensions": [2000, 1000]}, paths.source)
+    tiles = pd.DataFrame(
+        {"tile_id": [0, 1], "x": [200, 1000], "y": [100, 100], "size_level0": 100, "cluster": [1, 1]}
+    )
+    write_table(tiles, paths.clustered_tiles("fake"))
+    assert suggest_from_mask(paths, mask_path, "fake")["clusters"]["1"]["suggested"] == "unsure"
