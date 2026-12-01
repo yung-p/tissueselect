@@ -1,7 +1,6 @@
 # tissueselect
 
-Select the tissue you care about in whole-slide images, for any stain, by labelling clusters
-instead of drawing annotations.
+Tool I use to roughly segment ROIs in bone marrow pathology slides, currently testing this on public pathology datasets to see check its use outside bone marrow pathology
 
 ![Pipeline](docs/images/pipeline.png)
 
