@@ -1,0 +1,52 @@
+# Tissue classes for cluster review of CAMELYON16 sentinel lymph nodes (H&E).
+#
+# Sentinel lymph nodes are the first nodes that drain a breast tumour; CAMELYON16 asks whether
+# breast cancer has spread (metastasised) into them. The ground truth only marks tumour, so
+# `metastasis` is the class we can score; the others make the classifier learn what is not tumour.
+#
+# Usage:  python -m tissueselect.review --run <run> --classes configs/classes/camelyon16_lymph_node.yaml
+#
+# A cluster that mixes classes, or that you cannot place, gets "Mixed / unsure" in the review
+# page; those tiles are left out of training.
+
+task: lymph_node_tissue
+classes:
+  metastasis:
+    name: Metastasis
+    colour: "#E15759"
+    hint: >-
+      Breast cancer cells that have spread into the node. Cohesive sheets or nests of large cells
+      with big, pale, irregular nuclei and visible pink cytoplasm, clearly bigger than the tiny dark
+      lymphocytes around them. Often starts just under the capsule.
+  lymphoid:
+    name: Lymphoid tissue
+    colour: "#4E79A7"
+    hint: >-
+      The normal bulk of the node. Densely packed small, round, dark-blue nuclei with almost no
+      cytoplasm. Includes the round follicles; their paler centres (germinal centres) have larger
+      cells but no cohesive nests. When in doubt between this and metastasis, look at nucleus size.
+  sinus:
+    name: Sinus / histiocytes
+    colour: "#76B7B2"
+    hint: >-
+      Lighter, looser channels where lymph flows, under the capsule and in the middle of the node.
+      Scattered macrophages (histiocytes) with ample pale-pink foamy cytoplasm and few lymphocytes.
+      If you cannot tell it from lymphoid tissue, choose lymphoid.
+  capsule_stroma:
+    name: Capsule / stroma / vessels
+    colour: "#F28E2B"
+    hint: >-
+      Connective tissue: the fibrous capsule around the node, strands running into it, and vessel
+      walls. Pink wavy collagen fibres with few, thin, elongated nuclei.
+  fat:
+    name: Fat
+    colour: "#EDC948"
+    hint: >-
+      Perinodal fat around the node. Large empty white circles separated by thin pink membranes,
+      like chicken wire, with hardly any nuclei.
+  background:
+    name: Background / artefact
+    colour: "#BAB0AC"
+    hint: >-
+      Anything that is not tissue: empty or grey glass, air bubbles, coverslip edges, pen or marker
+      ink, dust, folds, torn or blurred areas.
