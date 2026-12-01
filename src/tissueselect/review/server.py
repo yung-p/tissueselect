@@ -117,8 +117,22 @@ class ReviewApp:
         sizes = read_table(out / "clustered_tiles.parquet")["cluster"].value_counts().sort_index()
         colours = ["#{:02X}{:02X}{:02X}".format(*c) for c in palette(int(sizes.index.max()))]
         saved = self._annotations()["slides"].get(slide_id, {}).get("clusters", {})
+        # Optional guided mode: suggestions.json from a dataset module (e.g. camelyon16.suggest_from_mask).
+        # A suggestion is only pre-filled when it names one of this review's classes.
+        guide = read_json(out / "suggestions.json", default={"clusters": {}})
+        allowed = {c.key for c in self.classes} | {UNSURE}
+
+        def suggestion(cluster: int) -> dict:
+            entry = guide["clusters"].get(str(cluster), {})
+            suggested = entry.get("suggested")
+            return {
+                "suggested": suggested if suggested in allowed else None,
+                "composition": entry.get("composition"),
+            }
+
         return {
             "slide_id": slide_id,
+            "suggestion_source": guide.get("source"),
             "overlay": str(out / "cluster_overlay.png"),
             "thumbnail": str(paths.qc_dir / "thumbnail.png"),
             # Optional ground-truth pictures from a dataset module, e.g. camelyon16.render_reference.
@@ -131,6 +145,7 @@ class ReviewApp:
                     "colour": colours[int(c) - 1],
                     "samples": str(out / "samples" / f"cluster_{int(c):02d}.jpg"),
                     "label": saved.get(str(int(c))),
+                    **suggestion(int(c)),
                 }
                 for c, n in sizes.items()
             ],

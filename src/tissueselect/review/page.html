@@ -50,6 +50,10 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; }
   .card-head { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
   .card-head .tiles { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .guide-bar { margin-top: 8px; }
+  .guide-bar .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #eef1f4; }
+  .guide-bar .bar span { display: block; height: 100%; }
+  .guide-bar .bar-text { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; margin: 8px 0; cursor: zoom-in; background: #eef1f4; }
   .choices { display: flex; flex-wrap: wrap; gap: 6px; }
   .choice { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
@@ -163,13 +167,31 @@ async function show(i) {
   labels = {};
   dirty = false;
   $('clusters').innerHTML = '';
+  let prefilled = 0;
   for (const c of data.clusters) {
     const key = String(c.cluster);
     if (c.label) labels[key] = c.label;
+    else if (c.suggested) { labels[key] = c.suggested; prefilled++; }
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `<div class="card-head"><span class="dot" style="background:${c.colour}"></span>Cluster ${key}
-                      <span class="tiles">${c.tiles} tiles</span></div><img alt=""><div class="choices"></div>`;
+                      <span class="tiles">${c.tiles} tiles</span></div>
+                      <div class="guide-bar" hidden><div class="bar"></div><div class="bar-text"></div></div>
+                      <img alt=""><div class="choices"></div>`;
+    if (c.composition) {
+      const bar = card.querySelector('.guide-bar');
+      bar.hidden = false;
+      const parts = Object.entries(c.composition).sort((a, b) => b[1] - a[1]);
+      for (const [name, share] of parts) {
+        const seg = document.createElement('span');
+        seg.style.width = (share * 100) + '%';
+        seg.style.background = colourOf[name] || '#c3c9d0';
+        seg.title = `${name} ${Math.round(share * 100)}%`;
+        bar.querySelector('.bar').appendChild(seg);
+      }
+      bar.querySelector('.bar-text').textContent = (data.suggestion_source || 'Ground truth') + ': ' +
+        parts.filter(([, s]) => s >= 0.01).map(([n, s]) => `${n} ${Math.round(s * 100)}%`).join(' · ');
+    }
     const img = card.querySelector('img');
     img.src = asset(c.samples);
     img.onclick = () => zoom(img.src);
@@ -186,7 +208,12 @@ async function show(i) {
     $('clusters').appendChild(card);
   }
   const missing = data.clusters.length - Object.keys(labels).length;
-  status(missing ? `${missing} of ${data.clusters.length} clusters still need a class` : 'All clusters labelled', missing ? '' : 'ok');
+  if (prefilled) {
+    dirty = true;
+    status(`${prefilled} clusters pre-filled from ${data.suggestion_source || 'suggestions'}: check them, then Save`, 'warn');
+  } else {
+    status(missing ? `${missing} of ${data.clusters.length} clusters still need a class` : 'All clusters labelled', missing ? '' : 'ok');
+  }
   $('prev').disabled = index === 0;
   $('next').disabled = index === slides.length - 1;
 }

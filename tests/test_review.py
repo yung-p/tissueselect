@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from tests.test_clustering import make_slide
-from tissueselect.data.io import read_json
+from tissueselect.data.io import read_json, write_json
 from tissueselect.data.layout import RunLayout
 from tissueselect.model.clustering import ClusterSettings, cluster_run
 from tissueselect.review.server import UNSURE, ReviewApp, labelled_tiles, load_classes, serve
@@ -105,3 +105,22 @@ def test_reference_images_are_offered_when_present(app):
     payload = app.slide("s1")
     assert payload["reference"].endswith("reference.png")
     assert [p.split("region_")[-1] for p in payload["regions"]] == ["01.png"]
+
+
+def test_suggestions_are_offered_when_they_match_the_classes(app):
+    out = app.layout.slide("s1").clusters_dir("fake")
+    write_json(
+        {
+            "source": "test mask",
+            "clusters": {
+                "1": {"suggested": "metastasis", "composition": {"metastasis": 0.9, "lymphoid": 0.1}},
+                "2": {"suggested": "tumour", "composition": {"tumour": 1.0}},
+            },
+        },
+        out / "suggestions.json",
+    )
+    payload = app.slide("s1")
+    assert payload["suggestion_source"] == "test mask"
+    first, second = payload["clusters"]
+    assert first["suggested"] == "metastasis" and first["composition"]["metastasis"] == 0.9
+    assert second["suggested"] is None, "'tumour' is not a class of this review"
