@@ -35,6 +35,7 @@ build-backend = "hatchling.build"
 [tool.ruff]
 line-length = 110
 target-version = "py311"
+extend-exclude = ["*.md"]  # leave hand-aligned code examples in the docs alone
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
