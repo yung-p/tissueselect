@@ -11,6 +11,7 @@
 !/models/
 !/space/
 !/site/
+!/docs/
 !/.python-version
 !/pyproject.toml
 !/uv.lock

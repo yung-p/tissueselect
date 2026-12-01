@@ -1,0 +1,32 @@
+# Tissue classes for cluster review of BCSS breast cancer regions (H&E).
+# Same five classes as tissueselect.data.datasets.bcss.CLASSES, so review labels can be scored
+# against the BCSS masks.
+
+task: breast_tissue
+classes:
+  tumor:
+    name: Tumour
+    colour: "#E15759"
+    hint: >-
+      Invasive carcinoma and carcinoma in situ: crowded nests, sheets or glands of large cells with
+      big, irregular nuclei.
+  stroma:
+    name: Stroma
+    colour: "#59A14F"
+    hint: >-
+      Connective tissue between the tumour: pink collagen with scattered thin, elongated nuclei.
+  inflammatory:
+    name: Inflammatory
+    colour: "#4E79A7"
+    hint: >-
+      Immune cells, mostly lymphocytes: dense clusters of small, round, dark-blue nuclei.
+  necrosis:
+    name: Necrosis / debris
+    colour: "#EDC948"
+    hint: >-
+      Dead tissue: pale or bright pink areas without intact cells, often with nuclear fragments.
+  other:
+    name: Other
+    colour: "#9C755F"
+    hint: >-
+      Fat, blood, vessels, normal ducts, mucus and anything else.
