@@ -19,7 +19,21 @@ The figure shows the original use case, haematopoietic tissue in Gomori-stained 
 ![Cluster review page](docs/images/review.png)
 
 Classes, colours and hints come from a small YAML file (see [`configs/classes/`](configs/classes/)).
-Clusters you cannot place go to *Mixed / unsure* and are left out of training.
+Clusters you cannot place go to *Mixed / unsure* and are left out of training. When a dataset has
+annotations (CAMELYON16 above), each cluster shows its ground-truth make-up and a suggested label.
+
+## Preliminary results
+
+CAMELYON16 (20 tumour slides, 154k tiles): how well do clusters match the annotated metastases, with
+one label per cluster and no training? Tile Dice against the tumour mask; a tile is tumour when ≥ 50%
+of it lies on the mask.
+
+| Clustering | Metastasis area | Slides | Tile Dice |
+|---|---|---|---|
+| Per slide, up to 8 clusters | > 4 mm² | 4 | 0.92–0.98 |
+| Per slide, up to 8 clusters | < 2 mm² | 14 | 0 (no tumour cluster forms) |
+| One cluster shared by all slides (k = 10) | 0.2–2 mm² | 6 | 0.29–0.92 |
+| One cluster shared by all slides (k = 10) | all tiles pooled | 20 | **0.94** (recall 0.92, precision 0.95) |
 
 ## Install
 
